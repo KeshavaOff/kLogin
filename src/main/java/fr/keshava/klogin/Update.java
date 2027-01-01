@@ -41,7 +41,7 @@ final class Update {
             }
             String tag = JsonParser.parseString(response.body()).getAsJsonObject().get("tag_name").getAsString();
             String version = tag.replaceFirst("^[vV]", "");
-            if (!newer(version, plugin.getPluginMeta().getVersion())) return;
+            if (!newer(version, plugin.getDescription().getVersion())) return;
             Bukkit.getScheduler().runTask(plugin, () -> {
                 latest = version;
                 notify(Bukkit.getConsoleSender());
@@ -62,8 +62,8 @@ final class Update {
         if (latest == null) return;
         String url = "https://github.com/" + plugin.getConfig().getString("maj.depot") + "/releases/latest";
         plugin.msg(to, plugin.t("maj.disponible", "nouvelle", latest.replaceAll("[^0-9A-Za-z._-]", ""),
-                "actuelle", plugin.getPluginMeta().getVersion()));
-        plugin.msg(to, "<click:open_url:'" + url + "'><underlined>" + url + "</underlined></click>");
+                "actuelle", plugin.getDescription().getVersion()));
+        plugin.msg(to, "<underline>" + url);
     }
 
     private static boolean newer(String a, String b) {
