@@ -1,26 +1,42 @@
 package fr.keshava.klogin;
 
-import io.papermc.paper.dialog.Dialog;
-import io.papermc.paper.dialog.DialogResponseView;
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.DialogBase;
-import io.papermc.paper.registry.data.dialog.action.DialogAction;
-import io.papermc.paper.registry.data.dialog.body.DialogBody;
-import io.papermc.paper.registry.data.dialog.input.DialogInput;
-import io.papermc.paper.registry.data.dialog.type.DialogType;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickCallback;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import net.md_5.bungee.api.chat.BaseComponent;
+import net.md_5.bungee.api.chat.TextComponent;
+import net.md_5.bungee.api.dialog.ConfirmationDialog;
+import net.md_5.bungee.api.dialog.DialogBase;
+import net.md_5.bungee.api.dialog.action.ActionButton;
+import net.md_5.bungee.api.dialog.action.CustomClickAction;
+import net.md_5.bungee.api.dialog.body.PlainMessageBody;
+import net.md_5.bungee.api.dialog.input.DialogInput;
+import net.md_5.bungee.api.dialog.input.TextInput;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerCustomClickEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 
-/** Menus natifs (Dialog API). */
-final class Menus {
+/** Menus natifs (Dialog API de Spigot). */
+final class Menus implements Listener {
     private final KLogin plugin;
+    /** Menu ouvert par joueur : le bouton ne sert qu'une fois. */
+    private final Map<UUID, Pending> pending = new HashMap<>();
+    private int counter;
 
-    Menus(KLogin plugin) { this.plugin = plugin; }
+    private record Pending(String id, Consumer<JsonObject> action) {}
+
+    Menus(KLogin plugin) {
+        this.plugin = plugin;
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+    }
 
     void login(Player p, String info) {
         show(p, t("menu.titre-connexion"), info, List.of(input("mdp", t("menu.mot-de-passe"))), t("menu.bouton-connexion"),
@@ -41,31 +57,48 @@ final class Menus {
 
     private String t(String key) { return plugin.t(key); }
 
-    private static String text(DialogResponseView view, String key) {
-        String value = view.getText(key);
-        return value == null ? "" : value;
+    private static String text(JsonObject data, String key) {
+        JsonElement value = data.get(key);
+        return value == null ? "" : value.getAsString();
+    }
+
+    private static BaseComponent component(String text) {
+        return TextComponent.fromLegacy(KLogin.color(text));
     }
 
     private DialogInput input(String key, String label) {
-        return DialogInput.text(key, KLogin.color("<#FFD54A>" + label))
-                .maxLength(plugin.getConfig().getInt("longueur-max")).build();
+        return new TextInput(key, component("<#FFD54A>" + label))
+                .maxLength(plugin.getConfig().getInt("longueur-max"));
     }
 
     private void show(Player p, String title, String info, List<DialogInput> inputs,
-                      String okLabel, Consumer<DialogResponseView> action, String cancelLabel) {
-        var options = ClickCallback.Options.builder().uses(1).build();
-        ActionButton ok = ActionButton.builder(KLogin.color("<#FF8C00><bold>" + okLabel))
-                .action(DialogAction.customClick(
-                        (view, audience) -> Bukkit.getScheduler().runTask(plugin, () -> action.accept(view)), options))
-                .build();
-        ActionButton cancel = ActionButton.builder(KLogin.color("<#FFD54A>" + cancelLabel)).build();
-        Component head = KLogin.color("<bold><gradient:#FF8C00:#FFD54A>✦ " + title + " ✦");
-        p.showDialog(Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(head)
-                        .canCloseWithEscape(false)
-                        .body(List.of(DialogBody.plainMessage(KLogin.color("<#FFD54A>" + info))))
-                        .inputs(inputs)
-                        .build())
-                .type(DialogType.confirmation(ok, cancel))));
+                      String okLabel, Consumer<JsonObject> action, String cancelLabel) {
+        String id = "ok/" + (++counter);
+        pending.put(p.getUniqueId(), new Pending(id, action));
+
+        DialogBase base = new DialogBase(component("<bold><gradient:#FF8C00:#FFD54A>✦ " + title + " ✦"))
+                .canCloseWithEscape(false)
+                .body(List.of(new PlainMessageBody(component("<#FFD54A>" + info))))
+                .inputs(inputs);
+        ActionButton ok = new ActionButton(component("<#FF8C00><bold>" + okLabel), new CustomClickAction("klogin:" + id));
+        ActionButton cancel = new ActionButton(component("<#FFD54A>" + cancelLabel), new CustomClickAction("klogin:cancel"));
+        p.showDialog(new ConfirmationDialog(base, ok, cancel));
+    }
+
+    @EventHandler
+    public void onClick(PlayerCustomClickEvent e) {
+        if (!e.getId().getNamespace().equals("klogin")) return;
+        Player p = e.getPlayer();
+        Pending menu = pending.get(p.getUniqueId());
+        if (menu == null || !menu.id().equals(e.getId().getKey())) return;
+        JsonElement data = e.getData();
+        if (data == null || !data.isJsonObject()) return;
+        pending.remove(p.getUniqueId());
+        Bukkit.getScheduler().runTask(plugin, () -> menu.action().accept(data.getAsJsonObject()));
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        pending.remove(e.getPlayer().getUniqueId());
     }
 }
