@@ -1,0 +1,16 @@
+name: Build kLogin
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: mvn -B package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kLogin
+          path: target/*.jar
