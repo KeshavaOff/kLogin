@@ -1,0 +1,23 @@
+# kLogin - par Keshava
+# Apres une modification : /klogin reload
+langue: fr                 # fr, en, ou le nom d'un fichier ajoute dans lang/
+
+menus: true                # false = tout par chat
+ecran-noir: true           # vision noire tant qu'on n'est pas connecte
+
+longueur-min: 6
+longueur-max: 32
+
+# Cooldowns et delais (en secondes, sauf delai-menu-ticks : 20 ticks = 1 s)
+delai-connexion: 90        # temps pour se connecter avant expulsion
+delai-menu-ticks: 10       # attente avant l'ouverture du menu
+cooldown-essai: 3          # entre deux essais de /login
+cooldown-changement: 60    # entre deux /changepassword
+essais-max: 5
+blocage-apres-echecs: 300  # blocage de l'IP apres trop d'erreurs
+
+# Mises a jour : depot GitHub PUBLIC ou tu publies les Releases
+maj:
+  activer: true
+  depot: ""                # exemple : "TonPseudo/kLogin"
+  intervalle-heures: 6

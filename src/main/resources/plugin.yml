@@ -1,0 +1,24 @@
+name: kLogin
+author: Keshava
+version: 1.1.0
+main: fr.keshava.klogin.KLogin
+api-version: '26.3'
+commands:
+  register:
+    usage: /register <mdp> <mdp>
+  login:
+    usage: /login <mdp>
+    aliases: [l]
+  changepassword:
+    usage: /changepassword <ancien> <nouveau>
+    aliases: [changemdp]
+  resetlogin:
+    usage: /resetlogin <pseudo>
+    permission: klogin.admin
+  klogin:
+    usage: /klogin reload
+    permission: klogin.admin
+permissions:
+  klogin.admin:
+    description: Administration de kLogin
+    default: op
