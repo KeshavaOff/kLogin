@@ -1,7 +1,6 @@
 package fr.keshava.klogin;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.md_5.bungee.api.ChatColor;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -19,6 +18,8 @@ import org.bukkit.scheduler.BukkitTask;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class KLogin extends JavaPlugin {
 
@@ -34,7 +35,53 @@ public final class KLogin extends JavaPlugin {
     private Accounts accounts;
     private Menus menus;
 
-    static Component color(String text) { return MiniMessage.miniMessage().deserialize(text); }
+    private static final Pattern TAG = Pattern.compile("<(/?)(#[0-9A-Fa-f]{6}|[a-z_]+)(?::(#[0-9A-Fa-f]{6}):(#[0-9A-Fa-f]{6}))?>");
+
+    /** Convertit les balises (<red>, <#RRGGBB>, <bold>, <gradient:#a:#b>) en codes couleur Spigot. */
+    static String color(String text) {
+        StringBuilder out = new StringBuilder();
+        Matcher m = TAG.matcher(text);
+        String color = "", format = "", from = null, to = null;
+        int last = 0;
+        while (m.find()) {
+            append(out, text.substring(last, m.start()), color, format, from, to);
+            last = m.end();
+            String name = m.group(2);
+            if (!m.group(1).isEmpty()) {              // balise fermante
+                if (name.equals("bold")) format = "";
+                else { color = ""; from = null; }
+            } else if (name.equals("bold")) {
+                format = ChatColor.BOLD.toString();
+            } else if (name.equals("gradient") && m.group(3) != null) {
+                from = m.group(3);
+                to = m.group(4);
+            } else {
+                try {
+                    color = ChatColor.of(name.startsWith("#") ? name : name.toUpperCase(Locale.ROOT)).toString();
+                    from = null;
+                } catch (IllegalArgumentException e) {
+                    append(out, m.group(), color, format, from, to); // pas une balise : on garde le texte
+                }
+            }
+        }
+        append(out, text.substring(last), color, format, from, to);
+        return out.toString();
+    }
+
+    private static void append(StringBuilder out, String part, String color, String format, String from, String to) {
+        if (part.isEmpty()) return;
+        if (from == null) { out.append(color).append(format).append(part); return; }
+        int a = Integer.parseInt(from.substring(1), 16), b = Integer.parseInt(to.substring(1), 16);
+        for (int i = 0; i < part.length(); i++) {
+            double r = part.length() == 1 ? 0 : (double) i / (part.length() - 1);
+            int rgb = 0;
+            for (int shift = 16; shift >= 0; shift -= 8) {
+                int x = (a >> shift) & 255, y = (b >> shift) & 255;
+                rgb |= (int) Math.round(x + (y - x) * r) << shift;
+            }
+            out.append(ChatColor.of(String.format("#%06X", rgb))).append(format).append(part.charAt(i));
+        }
+    }
 
     void msg(CommandSender to, String text) { to.sendMessage(color(t("prefixe") + "<#FFD54A>" + text)); }
 
@@ -109,12 +156,12 @@ public final class KLogin extends JavaPlugin {
         forget(p);
         String known = accounts.exactName(p.getName());
         if (known != null && !known.equals(p.getName())) {
-            p.kick(color(t("kick.pseudo", "pseudo", known)));
+            p.kickPlayer(color(t("kick.pseudo", "pseudo", known)));
             return;
         }
         long delay = getConfig().getLong("delai-secondes") * 20;
         timeouts.put(p.getUniqueId(), Bukkit.getScheduler().runTaskLater(this,
-                () -> p.kick(color(t("kick.temps"))), delay));
+                () -> p.kickPlayer(color(t("kick.temps"))), delay));
         blind(p);
         msg(p, t(known != null ? "chat.connecte-toi" : "chat.inscris-toi"));
         if (getConfig().getBoolean("menus")) {
@@ -142,7 +189,7 @@ public final class KLogin extends JavaPlugin {
         failures.remove(ip(p));
         unblind(p);
         logged.add(p.getUniqueId());
-        p.closeDialog();
+        p.clearDialog();
         msg(p, "<green>" + t(key));
         update.notifyAdmin(p);
     }
@@ -218,7 +265,7 @@ public final class KLogin extends JavaPlugin {
         if (count >= getConfig().getInt("essais-max")) {
             failures.remove(ip(p));
             blocked.put(ip(p), after(getConfig().getLong("blocage-apres-echecs")));
-            p.kick(color(t("kick.essais")));
+            p.kickPlayer(color(t("kick.essais")));
         }
         else error(p, text);
     }
