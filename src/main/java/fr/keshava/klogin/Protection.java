@@ -1,7 +1,5 @@
 package fr.keshava.klogin;
 
-import io.papermc.paper.event.player.AsyncChatEvent;
-import net.kyori.adventure.audience.Audience;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
@@ -65,9 +63,9 @@ final class Protection implements Listener {
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
-    public void chat(AsyncChatEvent e) {
+    public void chat(AsyncPlayerChatEvent e) {
         block(e.getPlayer(), e);
-        e.viewers().removeIf((Audience a) -> a instanceof Player p && !plugin.isLogged(p));
+        e.getRecipients().removeIf(p -> !plugin.isLogged(p));
     }
 
     @EventHandler public void breakBlock(BlockBreakEvent e) { block(e.getPlayer(), e); }
